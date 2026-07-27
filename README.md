@@ -1,4 +1,4 @@
-# 🚀 LangAI - Intelligent AI-Powered Text Processing Platform
+# LangAI - Intelligent AI-Powered Text Processing Platform
 
 ![LangAI Dashboard Preview](assets/dashboard.png)
 
@@ -6,34 +6,34 @@
 
 ---
 
-## ✨ Features
+## Features
 
-- 📝 **Grammar & Spell Checker**
+- **Grammar & Spell Checker**
   - Real-time syntax and spelling error detection.
   - Contextual replacement suggestions.
   - Dual execution modes: **Online LanguageTool API** and **Offline Local Engine**.
 
-- 🌐 **Multi-Language Translation**
+- **Multi-Language Translation**
   - Translates text across 17+ major languages (Urdu, Arabic, French, Spanish, German, Chinese, Japanese, etc.).
   - Smart transliteration for names and specialized sentence patterns.
   - Seamless fallback to offline translation using **Argos Translate**.
 
-- 🛡️ **Plagiarism & AI Content Detection**
+- **Plagiarism & AI Content Detection** 
   - **TF-IDF & Cosine Similarity**: Compares documents against local database entries to detect matching content.
   - **AI Writing Analysis**: Evaluates sentence variance, transition word density, and vocabulary patterns to estimate AI generation probability.
   - Web content matching for comprehensive original content verification.
 
-- 📑 **Automated Text Summarization**
+- **Automated Text Summarization**
   - Extractive summarization powered by **LSA (Latent Semantic Analysis)** and **Luhn algorithms**.
   - Summarizes long-form text while maintaining core contextual meaning.
 
-- 🎙️ **Speech-to-Text & Document Management**
+-  **Speech-to-Text & Document Management**
   - Speech input capabilities.
   - User document saving, historical activity tracking, and visual operation breakdown charts.
 
 ---
 
-## 🛠️ Tech Stack
+##  Tech Stack
 
 - **Backend Framework:** [Django 6.0](https://www.djangoproject.com/)
 - **Programming Language:** Python 3.10+
@@ -44,7 +44,7 @@
 
 ---
 
-## 🚀 Getting Started
+##  Getting Started
 
 ### 1. Clone the Repository
 ```bash
