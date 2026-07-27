@@ -1,0 +1,186 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard LangAI{% endblock %}
+
+{% block content %}
+<div class="dashboard-page">
+  <div class="container-fluid px-4 py-4">
+    <div class="dashboard-header mb-4">
+      <div>
+        <h2 class="fw-700 mb-0">
+          Welcome {{ user.first_name|default:user.username }} 
+        </h2>
+      </div>
+      <a href="{% url 'editor' %}" class="btn btn-primary-gradient px-4">
+        New Analysis
+      </a>
+    </div>
+    <!-- Stats Cards -->
+    <div class="row g-4 mb-4">
+      <div class="col-sm-6 col-xl-3">
+        <div class="stat-card stat-violet">
+          <div class="stat-icon"><i class="bi bi-file-earmark-text"></i></div>
+          <div class="stat-info">
+            <div class="stat-value">{{ total_docs }}</div>
+            <div class="stat-label">Total Documents</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-sm-6 col-xl-3">
+        <div class="stat-card stat-amber">
+          <div class="stat-icon"><i class="bi bi-lightning-charge-fill"></i></div>
+          <div class="stat-info">
+            <div class="stat-value">{{ total_edits }}</div>
+            <div class="stat-label">Total Operations</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-sm-6 col-xl-3">
+        <div class="stat-card stat-teal">
+          <div class="stat-icon"><i class="bi bi-calendar-check"></i></div>
+          <div class="stat-info">
+            <div class="stat-value">{{ today_edits }}</div>
+            <div class="stat-label">Today's Operations</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-sm-6 col-xl-3">
+        <div class="stat-card stat-rose">
+          <div class="stat-icon"><i class="bi bi-graph-up-arrow"></i></div>
+          <div class="stat-info">
+            <div class="stat-value">{{ week_edits }}</div>
+            <div class="stat-label">This Week</div>
+          </div>
+        </div>
+      </div>
+    </div>
+<!-- Feature Quick-Access -->
+<div class="row g-3 mb-4">
+  <div class="col-12"><h5 class="fw-600 text-muted-title">Quick Actions</h5></div>
+
+  <div class="col-6 col-md-4 col-lg-2half">
+    <a href="{% url 'editor' %}" class="quick-action-card qc-violet">
+      <i class="bi bi-spellcheck"></i>
+      <span>Grammar Check</span>
+    </a>
+  </div>
+  <div class="col-6 col-md-4 col-lg-2half">
+    <a href="{% url 'editor' %}" class="quick-action-card qc-amber">
+      <i class="bi bi-translate"></i>
+      <span>Translate</span>
+    </a>
+  </div>
+  <div class="col-6 col-md-4 col-lg-2half">
+    <a href="{% url 'editor' %}" class="quick-action-card qc-teal">
+      <i class="bi bi-shield-check"></i>
+      <span>Plagiarism</span>
+    </a>
+  </div>
+  <div class="col-6 col-md-4 col-lg-2half">
+    <a href="{% url 'editor' %}" class="quick-action-card qc-rose">
+      <i class="bi bi-file-text"></i>
+      <span>Summarize</span>
+    </a>
+  </div>
+  <div class="col-6 col-md-4 col-lg-2half">
+    <a href="{% url 'editor' %}" class="quick-action-card qc-indigo">
+      <i class="bi bi-mic-fill"></i>
+      <span>Speech-to-Text</span>
+    </a>
+  </div>
+</div>
+    <!-- Recent History -->
+    <div class="row g-4">
+      <div class="col-lg-8">
+        <div class="langai-card">
+          <div class="card-header-custom d-flex justify-content-between align-items-center">
+            <h6 class="fw-600 mb-0"><i class="bi bi-clock-history me-2 text-primary"></i>Recent Activity</h6>
+            <a href="{% url 'history' %}" class="btn-link-sm">View All</a>
+          </div>
+          <div class="table-responsive">
+            <table class="table langai-table mb-0">
+              <thead>
+                <tr>
+                  <th>Operation</th>
+                  <th>Input Preview</th>
+                  <th>Date</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for h in recent_history %}
+                <tr>
+                  <td>
+                    <span class="op-badge op-{{ h.operation }}">
+                      {{ h.get_operation_display }}
+                    </span>
+                  </td>
+                  <td class="text-truncate" style="max-width:200px">
+                    <span class="text-muted small">{{ h.truncated_input }}</span>
+                  </td>
+                  <td class="text-muted small">{{ h.created_at|date:"M d, H:i" }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                  <td colspan="3" class="text-center text-muted py-4">
+                    <i class="bi bi-inbox fs-2 d-block mb-2 opacity-25"></i>
+                    No activity yet. Start with the editor!
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-4">
+        <div class="langai-card h-100">
+          <div class="card-header-custom">
+            <h6 class="fw-600 mb-0"><i class="bi bi-pie-chart-fill me-2 text-amber"></i>Operations Breakdown</h6>
+          </div>
+          <div class="p-3">
+            <canvas id="opsChart" height="200"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+const opData = {{ op_data|safe }};
+const labels = Object.keys(opData).map(k => ({
+  grammar:'Grammar', translate:'Translation',
+  plagiarism:'Plagiarism', summarize:'Summarize', speech:'Speech'
+}[k] || k));
+const values = Object.values(opData);
+
+if (values.length > 0) {
+  new Chart(document.getElementById('opsChart'), {
+    type: 'doughnut',
+    data: {
+      labels,
+      datasets: [{
+        data: values,
+        backgroundColor: ['#7c3aed','#f59e0b','#10b981','#ef4444','#6366f1'],
+        borderWidth: 0,
+        hoverOffset: 6,
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { position: 'bottom', labels: { padding: 12, font: { size: 12 } } }
+      },
+      cutout: '65%',
+    }
+  });
+} else {
+  document.getElementById('opsChart').parentElement.innerHTML =
+    '<p class="text-center text-muted py-4 small">No data yet</p>';
+}
+</script>
+{% endblock %}

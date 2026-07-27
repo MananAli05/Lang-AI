@@ -1,0 +1,400 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Smart Editor LangAI{% endblock %}
+
+{% block content %}
+<div class="editor-page">
+
+  <!-- Hero strip -->
+  <div class="editor-hero">
+    <div class="container-fluid px-4 py-3 d-flex align-items-center justify-content-between">
+      <div>
+        <h4 class="fw-700 mb-0 text-white">
+          Smart Editor
+        </h4>
+        <p class="text-white-50 mb-0 small">Select A Feature Enter Text and Press Process</p>
+      </div>
+      <a href="{% url 'save_document' %}" class="btn btn-light btn-sm px-3">
+        Save Document
+      </a>
+    </div>
+  </div>
+
+  <div class="container-fluid px-4 py-4">
+    <div class="row g-4">
+
+      <!-- LEFT: Input Panel -->
+      <div class="col-lg-6">
+        <div class="langai-card">
+          <div class="card-header-custom">
+            <h6 class="fw-600 mb-0"></i>Your Text</h6>
+
+            <!-- Speech-to-Text Button -->
+            <button id="speechBtn" class="btn btn-sm btn-ghost-mic" title="Speech to Text"
+                    onclick="toggleSpeech()">
+              <span id="speechLabel">Start Recording</span>
+            </button>
+          </div>
+
+          <div class="p-3">
+            <form method="post" id="editorForm" novalidate>
+              {% csrf_token %}
+              <input type="hidden" name="operation" id="operationField" value="{{ active_op|default:'grammar' }}" />
+
+              <!-- Feature Tabs -->
+              <div class="feature-tabs mb-3">
+                <button type="button" class="feature-tab {% if active_op == 'grammar' or not active_op %}active{% endif %}"
+                        onclick="setOp('grammar', this)">
+                  <i class="bi bi-spellcheck"></i> Grammar
+                </button>
+                <button type="button" class="feature-tab {% if active_op == 'translate' %}active{% endif %}"
+                        onclick="setOp('translate', this)">
+                  <i class="bi bi-translate"></i> Translate
+                </button>
+                <button type="button" class="feature-tab {% if active_op == 'plagiarism' %}active{% endif %}"
+                        onclick="setOp('plagiarism', this)">
+                  <i class="bi bi-shield-check"></i> Plagiarism
+                </button>
+                <button type="button" class="feature-tab {% if active_op == 'summarize' %}active{% endif %}"
+                        onclick="setOp('summarize', this)">
+                  <i class="bi bi-file-text"></i> Summarize
+                </button>
+              </div>
+
+              <!-- Main Textarea -->
+              <div class="textarea-wrapper">
+                {{ form.text }}
+                <div class="textarea-footer">
+                  <span class="char-count" id="charCount">0 / 10,000</span>
+                  <button type="button" class="btn-clear-text" onclick="clearText()">
+                    <i class="bi bi-x-circle me-1"></i>Clear
+                  </button>
+                </div>
+              </div>
+
+              <!-- Translation Options (shown only when translate selected) -->
+              <div id="translateOpts" class="extra-opts mt-3" style="display:{% if active_op == 'translate' %}block{% else %}none{% endif %}">
+                <label class="form-label-custom">Target Language</label>
+                {{ form.target_language }}
+                {% if form.target_language.errors %}
+                <div class="invalid-msg">{{ form.target_language.errors|join:", " }}</div>
+                {% endif %}
+              </div>
+
+              <!-- Summarize Options (shown only when summarize selected) -->
+              <div id="summarizeOpts" class="extra-opts mt-3" style="display:{% if active_op == 'summarize' %}block{% else %}none{% endif %}">
+                <label class="form-label-custom">Number of Summary Sentences</label>
+                {{ form.sentences_count }}
+              </div>
+
+              {% if form.non_field_errors %}
+              <div class="alert alert-danger rounded-3 mt-2 py-2 small">
+                {{ form.non_field_errors|join:", " }}
+              </div>
+              {% endif %}
+
+              <button type="submit" class="btn btn-primary-gradient w-100 mt-3 btn-process" id="processBtn">
+                Process Text
+                <span class="spinner-border spinner-border-sm ms-2 d-none" id="btnSpinner"></span>
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: Result Panel -->
+      <div class="col-lg-6">
+        <div class="langai-card result-panel" id="resultPanel">
+          <div class="card-header-custom">
+            <h6 class="fw-600 mb-0">
+              Results
+            </h6>
+            {% if result %}
+            <button class="btn btn-sm btn-ghost-sm" onclick="copyResult()">
+              <i class="bi bi-clipboard me-1"></i>Copy
+            </button>
+            {% endif %}
+          </div>
+
+          <div class="p-3" id="resultBody">
+            {% if not result %}
+              <div class="empty-result">
+                <div class="empty-icon"><i class="bi bi-cpu"></i></div>
+                <p>Select a feature and process your text to see AI results here.</p>
+                <div class="feature-info-pills">
+                  <span><i class="bi bi-check-circle text-success me-1"></i>Grammar powered by LanguageTool NLP</span>
+                  <span><i class="bi bi-check-circle text-success me-1"></i>Translation via Google API</span>
+                  <span><i class="bi bi-check-circle text-success me-1"></i>Plagiarism via TF-IDF ML Model</span>
+                  <span><i class="bi bi-check-circle text-success me-1"></i>Summarization via LSA Model</span>
+                </div>
+              </div>
+
+            {% elif result.error %}
+              <div class="alert alert-danger">
+                <i class="bi bi-exclamation-triangle-fill me-2"></i>{{ result.error }}
+              </div>
+
+            {% elif active_op == 'grammar' %}
+              <!-- Grammar Result -->
+              <div class="result-header mb-3">
+                {% if result.error_count == 0 %}
+                  <div class="result-badge badge-success">
+                    <i class="bi bi-patch-check-fill me-2"></i>No Errors Found! Perfect text.
+                  </div>
+                {% else %}
+                  <div class="result-badge badge-warning">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                    {{ result.error_count }} issue{{ result.error_count|pluralize }} found
+                  </div>
+                {% endif %}
+              </div>
+
+              {% if result.corrected != result.original %}
+              <div class="result-block">
+                <div class="result-block-title">
+                  <i class="bi bi-check2-all text-success me-2"></i>Corrected Text
+                </div>
+                <div class="result-text" id="resultText">{{ result.corrected }}</div>
+              </div>
+              {% endif %}
+
+              {% if result.errors %}
+              <div class="errors-list mt-3">
+                <p class="fw-600 small mb-2">Issues Detected:</p>
+                {% for err in result.errors|slice:":5" %}
+                <div class="error-item">
+                  <div class="error-msg"><i class="bi bi-x-circle text-danger me-1"></i>{{ err.message }}</div>
+                  {% if err.suggestions %}
+                  <div class="error-suggestions">
+                    <span class="text-muted small">Suggestions: </span>
+                    {% for s in err.suggestions %}
+                    <span class="suggestion-pill">{{ s }}</span>
+                    {% endfor %}
+                  </div>
+                  {% endif %}
+                </div>
+                {% endfor %}
+              </div>
+              {% endif %}
+
+            {% elif active_op == 'translate' %}
+              <!-- Translation Result -->
+              <div class="result-header mb-3">
+                <div class="result-badge badge-violet">
+                  <i class="bi bi-translate me-2"></i>
+                  Translated to {{ result.target_lang_name }}
+                </div>
+              </div>
+              <div class="result-block">
+                <div class="result-block-title">
+                  <i class="bi bi-globe me-2 text-primary"></i>Translation
+                </div>
+                <div class="result-text" id="resultText">{{ result.translated }}</div>
+              </div>
+
+            {% elif active_op == 'plagiarism' %}
+              <!-- Plagiarism Result -->
+              {% with score=result.similarity_score %}
+              <div class="plagiarism-meter mb-4">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <span class="fw-600">Similarity Score</span>
+                  <span class="fw-700 fs-4
+                    {% if score < 20 %}text-success
+                    {% elif score < 40 %}text-warning
+                    {% else %}text-danger{% endif %}">
+                    {{ score }}%
+                  </span>
+                </div>
+                <div class="progress plag-progress">
+                  <div class="progress-bar
+                    {% if score < 20 %}bg-success
+                    {% elif score < 40 %}bg-warning
+                    {% else %}bg-danger{% endif %}"
+                    style="width: {{ score }}%"></div>
+                </div>
+                <div class="mt-2">
+                  {% if result.is_plagiarized %}
+                  <div class="result-badge badge-danger">
+                    <i class="bi bi-x-shield-fill me-2"></i>Plagiarism Detected
+                  </div>
+                  {% else %}
+                  <div class="result-badge badge-success">
+                    <i class="bi bi-shield-fill-check me-2"></i>Content Appears Original
+                  </div>
+                  {% endif %}
+                </div>
+              </div>
+
+              {% if result.details %}
+              <div class="mt-3">
+                <p class="fw-600 small mb-2">Matched Sources:</p>
+                {% for d in result.details %}
+                <div class="match-item">
+                  <span class="match-title">{{ d.document_title }}</span>
+                  <span class="match-score
+                    {% if d.similarity < 20 %}text-success
+                    {% elif d.similarity < 40 %}text-warning
+                    {% else %}text-danger{% endif %}">
+                    {{ d.similarity }}%
+                  </span>
+                </div>
+                {% endfor %}
+              </div>
+              {% endif %}
+              {% endwith %}
+
+            {% elif active_op == 'summarize' %}
+              <!-- Summarize Result -->
+              <div class="result-header mb-3">
+              </div>
+              <div class="result-block">
+                <div class="result-block-title">
+                  <i class="bi bi-card-text me-2 text-teal"></i>Summary
+                </div>
+                <div class="result-text" id="resultText">{{ result.summary }}</div>
+              </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// ── Operation switching ────────────────────────────────────────────────────
+function setOp(op, el) {
+  document.getElementById('operationField').value = op;
+  document.querySelectorAll('.feature-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('translateOpts').style.display  = op === 'translate'  ? 'block' : 'none';
+  document.getElementById('summarizeOpts').style.display  = op === 'summarize'  ? 'block' : 'none';
+}
+
+// ── Char counter ───────────────────────────────────────────────────────────
+const ta = document.getElementById('mainTextarea');
+if (ta) {
+  ta.addEventListener('input', () => {
+    document.getElementById('charCount').textContent =
+      `${ta.value.length.toLocaleString()} / 10,000`;
+  });
+}
+
+function clearText() {
+  if (ta) { ta.value = ''; document.getElementById('charCount').textContent = '0 / 10,000'; }
+}
+
+// ── Form submit spinner ────────────────────────────────────────────────────
+document.getElementById('editorForm')?.addEventListener('submit', () => {
+  const btn = document.getElementById('processBtn');
+  const sp  = document.getElementById('btnSpinner');
+  btn.disabled = true;
+  btn.querySelector('i').className = '';
+  sp.classList.remove('d-none');
+});
+
+// ── Copy result ────────────────────────────────────────────────────────────
+function copyResult() {
+  const el = document.getElementById('resultText');
+  if (el) {
+    navigator.clipboard.writeText(el.innerText).then(() => {
+      showToast('Copied to clipboard!', 'success');
+    });
+  }
+}
+
+function showToast(msg, type = 'info') {
+  const c = document.getElementById('toastContainer');
+  const t = document.createElement('div');
+  t.className = `toast langai-toast align-items-center toast-${type} show`;
+  t.setAttribute('data-bs-autohide', 'true');
+  t.setAttribute('data-bs-delay', '3000');
+  t.innerHTML = `<div class="d-flex"><div class="toast-body">${msg}</div>
+    <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button></div>`;
+  c.appendChild(t);
+  new bootstrap.Toast(t, {delay: 3000}).show();
+  setTimeout(() => t.remove(), 4000);
+}
+
+// ── Speech to Text (Web Speech API) ───────────────────────────────────────
+let recognition = null;
+let isRecording = false;
+
+function toggleSpeech() {
+  if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+    showToast('Speech recognition not supported in this browser. Use Chrome.', 'warning');
+    return;
+  }
+
+  if (isRecording) {
+    recognition?.stop();
+    return;
+  }
+
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  recognition = new SpeechRecognition();
+  recognition.continuous   = true;
+  recognition.interimResults = true;
+  recognition.lang         = 'en-US';
+
+  const btn    = document.getElementById('speechBtn');
+  const label  = document.getElementById('speechLabel');
+
+  recognition.onstart = () => {
+    isRecording = true;
+    btn.classList.add('recording');
+    label.textContent = 'Listening...';
+    showToast('🎙️ Recording started...', 'info');
+  };
+
+  let finalTranscript = ta.value;
+
+  recognition.onresult = (event) => {
+    let interim = '';
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      if (event.results[i].isFinal) {
+        finalTranscript += event.results[i][0].transcript + ' ';
+      } else {
+        interim += event.results[i][0].transcript;
+      }
+    }
+    ta.value = finalTranscript + interim;
+    document.getElementById('charCount').textContent =
+      `${ta.value.length.toLocaleString()} / 10,000`;
+  };
+
+  recognition.onerror = (e) => {
+    showToast(`Speech error: ${e.error}`, 'warning');
+    stopSpeech();
+  };
+
+  recognition.onend = () => stopSpeech();
+
+  recognition.start();
+}
+
+function stopSpeech() {
+  isRecording = false;
+  const btn   = document.getElementById('speechBtn');
+  const label = document.getElementById('speechLabel');
+  btn.classList.remove('recording');
+  label.textContent = 'Start Recording';
+
+  // Save to history via AJAX
+  const text = ta?.value?.trim();
+  if (text) {
+    fetch("{% url 'save_speech' %}", {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': '{{ csrf_token }}'
+      },
+      body: JSON.stringify({text})
+    });
+  }
+}
+</script>
+{% endblock %}2q    
